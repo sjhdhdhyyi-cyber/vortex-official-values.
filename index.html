@@ -250,7 +250,7 @@ add(4,'SAPPHIRES','RPG:650k:6;Scar:1.3m:7.5;Val:1.6m:8:High demand;M4:250k:5;Tom
 add(5,'BALLOONS','Clover:900k:4:Old;Heart:850k:5:Old;Ghost:550k:4:Old;Bat:200k:3;Skull:150k:1:Newest (as of Nov 30);Snowflake:250k:3:Newest');
 add(5,'ROSES','Void Rose:110m:10;Gold Rose:12.5m:6.5:decreasing due to other items being better');
 add(5,'SPEED BOOSTERS','Red Candy Cane:20k:1;Blue Candy Cane:150k:4;Scythe:100k:7');
-add(5,'KUNAIS','Red:4.5m:8:NERF incoming soon;Spirit:19m:8:Updated Sep 8');
+add(5,'KUNAIS','Red:4.5m:8:Got Nerfed But Surprisingly Stable;Spirit:19m:8:Updated Sep 8');
 add(5,'UMBRELLAS','Normal:1.7m:5.5:Stable;Rainbow:9m:6:Will drop when/if next update drops');
 add(5,'GEMS','Diamond (Gem):15k:2-3/10;Anti Matter (Gem):1.2m:?/10;Void (Gem):150k:4;Dark Matter (Gem):300k:4.5-5/10');
 add(6,'DOLLARS','Scar:500k:8;Val:300k:7','Rarish');add(6,'HEARTS','Scar:350k:7;Val:250k:5','Rarish');
@@ -567,4 +567,43 @@ chips();list();trade();
 })();
 </script>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// ===== PASTE YOUR FIREBASE DETAILS HERE =====
+const FIREBASE = { apiKey: "", databaseURL: "", projectId: "" };
+(() => {
+  if (!FIREBASE.databaseURL || !window.firebase) return;
+  firebase.initializeApp(FIREBASE);
+  const db = firebase.database(), by = id => document.getElementById(id), feed = by('feed');
+  const fresh = id => { const n = by(id).cloneNode(true); by(id).replaceWith(n); return n; };
+  const filter = () => [...feed.children].forEach(p => p.hidden = p.dataset.room !== room);
+  let last = 0;
+  const send = (r, text, done) => {
+    const who = by('who').value.trim();
+    if (!who) { by('st').textContent = 'Enter a nickname first.'; return; }
+    if (Date.now() - last < 3000) { by('st').textContent = 'Wait a few seconds.'; return; }
+    last = Date.now();
+    db.ref(r).push({ who, text, at: firebase.database.ServerValue.TIMESTAMP })
+      .then(done).catch(() => by('st').textContent = 'Could not send. Try again.');
+  };
+  fresh('go').onclick = () => { const t = by('msg').value.trim(); if (t) send('general', t, () => by('msg').value = ''); };
+  fresh('post').onclick = () => {
+    const h = by('have').value.trim(), w = by('want').value.trim();
+    if (h && w) send('posts', 'Have: ' + h + ' | Want: ' + w, () => { by('have').value = by('want').value = ''; by('post').disabled = true; });
+  };
+  ['general', 'posts'].forEach(r => {
+    const q = db.ref(r).limitToLast(100);
+    q.on('child_added', s => {
+      const v = s.val(), p = document.createElement('div');
+      p.className = 'box'; p.id = 'm' + s.key; p.dataset.room = r; p.textContent = v.who + ': ' + v.text;
+      r === 'posts' ? feed.prepend(p) : feed.append(p);
+      filter();
+    });
+    q.on('child_removed', s => by('m' + s.key)?.remove());
+  });
+  document.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', filter));
+  by('st').textContent = 'Live chat';
+})();
+</script>
 </body></html>
